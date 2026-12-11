@@ -49,10 +49,10 @@ static UfsHost gHost;
 static uint32_t gWifiUfsReady;
 static bool gTransportAttempted;
 enum : uint64_t {
-  // Liuqin LUN0 GPT entry "userdata" (board.toml [userdata], 0x2A1600..0x1D143FA,
-  // verified against stock gpt_both0.bin and fastboot partition-size:userdata).
+  // Liuqin LUN0 GPT entry "userdata" (board.toml [userdata], 0x2A1600..0x3ADF3FA,
+  // verified against tablet sda GPT and fastboot partition-size:userdata for 256 GB SKU).
   kPongUserdataFirst4k = 0x2a1600ULL,
-  kPongUserdataLast4k = 0x1d143faULL,
+  kPongUserdataLast4k = 0x3adf3faULL,
   kRootLogicalBlock = 512,
 };
 struct RootDiskWindow {

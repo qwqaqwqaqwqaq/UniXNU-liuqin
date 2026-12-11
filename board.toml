@@ -231,9 +231,10 @@ chip_id = "0x8010"
 #   * The same table agrees with fastboot's partition-size for all 34 partitions above
 #     userdata, byte for byte, and entries 13 and 24 of gpt_both4.bin are boot_a and
 #     vendor_boot_a, the sde14 and sde25 the 2026-11-12 adb session recorded.
-# first_lba = 0x2A1600 (1 MiB aligned); last_lba = 0x2A1600 + 0x1A72DFB - 1.
+# Measured on this 256 GB tablet (LUN 0 sda35, 4096 B sectors):
+#   0x2A1600 (2,758,144) .. 0x3ADF3FA (61,731,834) = 58,973,691 sectors = 241,556,238,336 B (224.967 GiB).
 first_lba = 0x2A1600
-last_lba = 0x1D143FA
+last_lba = 0x3ADF3FA
 lba_bytes = 4096
 # The node the install scripts expect userdata to resolve to: this tablet numbers it
 # 35 (LUN 0 has 35 partitions), where pong numbers it 13.

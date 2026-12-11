@@ -1238,7 +1238,7 @@ jobs:
           if spec[4096:4104] == b'PONGFAT1':
               raise SystemExit('boot.img should be the spec image, not the bootable one')
           parameters = report['parameters']
-          if parameters['dram_size'] != '0x200000000' or parameters['window_size'] != '0x100000000' or parameters['cpus'] != 8:
+          if parameters['dram_size'] != '0x300000000' or parameters['window_size'] != '0x100000000' or parameters['cpus'] != 8:
               raise SystemExit('the ADT parameters are not the liuqin ones: %r' % (parameters,))
           package = json.loads(found['package.manifest.json'].read_text())
           print('firmware', len(firmware), 'bytes; Cape DTB', len(dtb), 'bytes; initrd', ramdisk_bytes, 'bytes')

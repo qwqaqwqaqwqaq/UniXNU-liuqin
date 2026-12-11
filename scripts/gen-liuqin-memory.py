@@ -150,8 +150,9 @@ def dts_block(dram, reserved) -> str:
     dram = sorted(dram, key=lambda bs: bs[1])
     single = [dram[-1]]
     rest = dram[:-1]
-    lines = ["    /* 8 GB unit, stock ABL /memory. Single contiguous DRAM range for the XNU ADT. */",
-             '    memory@840000000 { device_type = "memory"; reg = <'
+    total_gib = sum(s for _, s in dram) / (1024 ** 3)
+    lines = [f"    /* {total_gib:.2f} GiB unit, stock ABL /memory. Single contiguous DRAM range for the XNU ADT. */",
+             f'    memory@{single[0][0]:x} {{ device_type = "memory"; reg = <'
              + " ".join(f"{cells(b)} {cells(s)}" for b, s in single) + ">; };",
              "    reserved-memory {",
              "        #address-cells = <2>;",
@@ -172,7 +173,10 @@ def dts_block(dram, reserved) -> str:
 
 def write_dts(path: Path, block: str) -> None:
     text = path.read_text(encoding="utf-8")
-    start = text.index("    /* 8 GB unit, stock ABL /memory. */")
+    m = re.search(r"^    /\* .*stock ABL /memory", text, re.M)
+    if not m:
+        raise ValueError("Could not find memory block comment in DTS")
+    start = m.start()
     end = text.index("\n    };\n", text.index("    reserved-memory {", start)) + len("\n    };\n")
     path.write_text(text[:start] + block + text[end:], encoding="utf-8", newline="\n")
 
