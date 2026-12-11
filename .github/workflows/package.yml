@@ -512,6 +512,24 @@ jobs:
           # The firmware tree the volume and the boot image are built from.
           path: uefi-liuqin
           submodules: recursive
+      - name: patch pong PmicDxeLa 0x0871 SPMI write for HyperOS 3/4 ABL
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('uefi-liuqin/Binaries/pong/QcomPkg/Drivers/PmicDxe/PmicDxeLa.efi')
+          data = bytearray(p.read_bytes())
+          off = 0x12f24
+          old = bytes.fromhex('210e815222018052e0031f2a08d5ff97')
+          new = bytes.fromhex('210e815222018052e0031f2a1f2003d5')
+          if data[off:off + 16] == old:
+              data[off:off + 16] = new
+              p.write_bytes(data)
+              print('Patched PmicDxeLa.efi: NOPed 0x0871 SPMI write at 0x12f30')
+          elif data[off:off + 16] == new:
+              print('PmicDxeLa.efi already patched at 0x12f30')
+          else:
+              raise SystemExit(f'Unexpected bytes at 0x12f24: {data[off:off+16].hex()}')
+          PY
       - uses: actions/download-artifact@v4
         continue-on-error: true
         with:
