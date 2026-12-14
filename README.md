@@ -80,9 +80,11 @@
 6. **实验性高帧率与 Turnip GMEM 默认关闭**：
    - `fb_beat=0` + `pong_scanout_opt=1` 在开机 3.5–4.5 分钟后会出现 `backboardd` 281.7 ms GPU 卡顿白屏；`pong_gmem=1` 会引发红蓝通道频闪；当前默认均保持关闭以保证稳定。
 7. **Wi-Fi 与 Apple 云服务限制**：
-   - Wi-Fi 仅支持 Open 与 WPA2-Personal（不含 802.1X 企业网与纯 WPA3-SAE）；极少数冷启动握手超时时在设置中开关一次 Wi-Fi 即可恢复。
-   - App Store、天气等依赖 Apple FairPlay / 设备激活的服务显示空白属未激活设备正常现象。
-8. **Intel Mac Fastboot USB 3.0 兼容问题**：
+   - Wi-Fi 仅支持 Open 与 WPA2-Personal（不含 802.1X 企业网与纯 WPA3-SAE）；重启后偶发不会自动重连或握手超时，在「设置 → Wi-Fi」中手动点击网络或开关一次 Wi-Fi 即可恢复。
+   - App Store、天气等依赖 Apple FairPlay / 设备激活的服务显示空白属未激活设备正常现象；普通 App 需注入 Sileo + Procursus 越狱环境（见 `.github/workflows/build-sileo-stage.yml`）后通过 Filza / OpenSSH 安装砸壳 `.ipa`。
+8. **滑动关机灰屏卡死**：
+   - 当前 SM8475 UniXNU 移植尚未完成 iPadOS 滑动关机（`kPEHaltCPU`）的 PMIC 断电回调，滑动关机易停在灰屏转圈，需长按电源键强制重启（装好终端/SSH 后可用命令行 `reboot` 干净重启）。
+9. **Intel Mac Fastboot USB 3.0 兼容问题**：
    - 部分 Intel Mac 的 USB 3.0 接口与高通 SM8475 Fastboot 存在枚举超时问题，表现为 `fastboot devices` 无输出，更换 **USB 2.0 接口 / USB 2.0 数据线 / USB 2.0 扩展坞** 即可解决。
 
 ---

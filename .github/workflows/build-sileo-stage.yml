@@ -1,0 +1,131 @@
+name: build-sileo-stage
+
+# Fast (~1-2 min) Apple Silicon builder for the open-source rootful Sileo +
+# Procursus + ElleKit stage and Pong iOS arm64 helpers (sileo-register,
+# sileo-root, package-network, tweak-refresh). Contains zero Apple/vendor bytes.
+
+on:
+  workflow_dispatch:
+    inputs:
+      runner:
+        description: macOS runner label (macos-15 ARM64 recommended, or macos-15-intel)
+        default: 'macos-15'
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  build-sileo-stage:
+    runs-on: ${{ inputs.runner || 'macos-15' }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Ensure zstd
+        run: |
+          set -euo pipefail
+          if ! command -v zstd >/dev/null 2>&1; then
+            HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 brew install zstd
+          fi
+          zstd --version
+
+      - name: Compile Pong Sileo / rootful iOS arm64 helpers
+        run: |
+          set -euo pipefail
+          dev="$(xcode-select -p)"
+          sdk="$(xcrun --sdk iphoneos --show-sdk-path)"
+          mkdir -p out/runtime out/ent
+
+          # 1. sileo-register
+          xcrun --sdk iphoneos clang -target arm64-apple-ios18.0 -isysroot "${sdk}" \
+            -Os -fobjc-arc -Wall -Wextra -Werror -Wl,-no_fixup_chains \
+            -framework Foundation userland/sileo-register.m -o out/runtime/sileo-register
+          python3 - <<'PY'
+          import plistlib
+          from pathlib import Path
+          Path("out/ent/sileo-register.plist").write_bytes(plistlib.dumps({
+              "platform-application": True,
+              "com.apple.private.security.no-container": True,
+              "com.apple.private.MobileContainerManager.allowed": True,
+              "com.apple.private.coreservices.lsaw": True,
+              "com.apple.private.coreservices.canmaplsdatabase": True,
+              "com.apple.private.coreservices.can-register-install-results": True,
+              "com.apple.private.mobileinstall.allowedSPI": ["InstallForLaunchServices"],
+          }, fmt=plistlib.FMT_XML))
+          Path("out/ent/root.plist").write_bytes(plistlib.dumps({
+              "platform-application": True,
+              "com.apple.private.security.no-container": True,
+          }, fmt=plistlib.FMT_XML))
+          PY
+          codesign --force --sign - --pagesize 4096 --entitlements out/ent/sileo-register.plist out/runtime/sileo-register
+
+          # 2. sileo-root (giveMeRoot)
+          xcrun --sdk iphoneos clang -target arm64-apple-ios18.0 -isysroot "${sdk}" \
+            -Os -Wall -Wextra -Werror -Wl,-no_fixup_chains \
+            userland/sileo-root.c -o out/runtime/sileo-root
+          codesign --force --sign - --pagesize 4096 --entitlements out/ent/root.plist out/runtime/sileo-root
+
+          # 3. package-network
+          xcrun --sdk iphoneos clang -target arm64-apple-ios18.0 -isysroot "${sdk}" \
+            -Os -Wall -Wextra -Werror -Wl,-no_fixup_chains \
+            -framework CoreFoundation userland/package-network.c -o out/runtime/package-network
+          codesign --force --sign - --pagesize 4096 --entitlements out/ent/root.plist out/runtime/package-network
+
+          # 4. tweak-refresh
+          xcrun --sdk iphoneos clang -target arm64-apple-ios18.0 -isysroot "${sdk}" \
+            -Os -Wall -Wextra -Werror -Wl,-no_fixup_chains \
+            userland/tweak-refresh.c -o out/runtime/tweak-refresh
+          codesign --force --sign - --pagesize 4096 --entitlements userland/init-entitlements.plist out/runtime/tweak-refresh
+
+          ls -lh out/runtime/
+
+      - name: Download and stage rootful Procursus + Sileo 2.5.1 (+ optional ElleKit)
+        run: |
+          set -euo pipefail
+          mkdir -p out/inputs
+          curl -fL --retry 3 -o out/inputs/bootstrap-iphoneos-arm.tar.zst \
+            https://apt.procurs.us/bootstraps/iphoneos-arm64/1700/bootstrap-iphoneos-arm.tar.zst
+          curl -fL --retry 3 -o out/inputs/sileo.deb \
+            https://github.com/Sileo/Sileo/releases/download/2.5.1/org.coolstar.sileo_2.5.1_iphoneos-arm.deb
+          curl -fL --retry 3 -o out/inputs/Packages.xz \
+            https://apt.procurs.us/dists/iphoneos-arm64/1700/main/binary-iphoneos-arm/Packages.xz
+          curl -fL --retry 3 -o out/inputs/Release \
+            https://apt.procurs.us/dists/iphoneos-arm64/1700/Release
+          curl -fL --retry 3 -o out/inputs/Release.gpg \
+            https://apt.procurs.us/dists/iphoneos-arm64/1700/Release.gpg
+
+          python3 userland/rootful18.py \
+            --out out/rootful-stage \
+            --bootstrap out/inputs/bootstrap-iphoneos-arm.tar.zst \
+            --sileo out/inputs/sileo.deb \
+            --packages out/inputs/Packages.xz \
+            --release out/inputs/Release \
+            --release-signature out/inputs/Release.gpg
+
+          if curl -fL --retry 2 --max-time 30 -o out/inputs/ellekit.deb \
+            https://ellekit.space/pool/ellekit_1.2_iphoneos-arm.deb; then
+            python3 - <<'PY'
+            from pathlib import Path
+            import importlib.util
+            spec = importlib.util.spec_from_file_location("rt", "userland/rootful_tweaks18.py")
+            mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
+            mod.prepare(Path("out/inputs/ellekit.deb"), Path("out/ellekit-stage"))
+            print("ElleKit 1.2 staged successfully")
+            PY
+          else
+            echo "ElleKit download skipped (unreachable); continuing with Procursus + Sileo"
+          fi
+
+          rm -rf out/inputs out/ent
+          tar -czf out/sileo-rootful-stage.tar.gz -C out runtime rootful-stage $([ -d out/ellekit-stage ] && echo ellekit-stage)
+          ls -lh out/sileo-rootful-stage.tar.gz
+          shasum -a 256 out/sileo-rootful-stage.tar.gz
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sileo-rootful-stage
+          path: out/sileo-rootful-stage.tar.gz
+          retention-days: 7
