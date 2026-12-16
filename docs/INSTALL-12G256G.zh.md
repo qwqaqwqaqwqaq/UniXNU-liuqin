@@ -140,9 +140,16 @@ bash scripts/install-liuqin-ipados.sh flash-boot \
 
 ---
 
-## 四、如何回滚回 Android / HyperOS
+## 四、固化后如何重新进 Recovery 及如何回滚回 Android / HyperOS
 
-随时可无损退回原系统（因第三方 Recovery 位于独立的 `recovery_a` 分区且未被修改）：
+> **重要（GKI 架构提示）**：小米平板 6 Pro 为 Android 13/14 GKI 架构，独立的 `recovery_a`（TWRP / OrangeFox）启动时仍依赖 `boot_a` 内的 Linux 内核。一旦将 iPadOS 固化到 `boot_a`，直接按 **音量上 + 电源** 或 `fastboot reboot recovery` 会加载 UEFI 而无法进入 Recovery。如需再次进入 TWRP / OrangeFox，只需先长按 **音量下 + 电源** 进入 Fastboot，临时刷回备份的 `tablet_boot_a.img` 再重启进 Recovery 即可：
+> ```bash
+> fastboot flash boot_a ./liuqin-backup/tablet_boot_a.img
+> fastboot reboot recovery
+> ```
+> （维护完成后，在 Fastboot 下再将 iPadOS 镜像刷回 `boot_a` 即可恢复脱机直启 iPadOS。）
+
+随时可无损退回原系统：
 1. 平板长按 **音量下 + 电源** 进入 Fastboot，刷回第 2 步备份的原厂 `boot_a`：
    ```bash
    bash scripts/install-liuqin-ipados.sh restore-boot \
